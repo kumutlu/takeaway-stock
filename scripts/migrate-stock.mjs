@@ -10,6 +10,8 @@ const models=['project','user','supplier','brand','product','stockMovement','ord
 const snapshot=()=>sql.$transaction(models.map(m=>sql[m].findMany({orderBy:{id:'asc'}})),{isolationLevel:'RepeatableRead'});
 const normalize=x=>JSON.parse(JSON.stringify(x,(_,v)=>v instanceof Timestamp?v.toDate().toISOString():v));
 async function run(){
+ const source=new URL(process.env.DATABASE_URL);
+ if(source.username!=='postgres.euteilsppfbpvnxiwpxc'||!source.hostname.endsWith('.pooler.supabase.com'))throw Error('Wrong source project');
  const data=await snapshot();
  for(const [i,rows] of data.entries()) console.log(models[i],rows.length);
  if(!data[0].length||!data[1].some(u=>u.isActive&&u.role==='ADMIN'))throw Error('No active admin or empty source');
@@ -47,4 +49,4 @@ async function run(){
  if(process.argv.includes('--activate'))await ready.create({ready:true,verifiedAt:new Date()});
  console.log('Verified all imported records. Browser push subscriptions require re-enrolment.');
 }
-run().catch(e=>{console.error('Migration stopped:',e.code||e.name,e.name==='AssertionError'?'Data mismatch':e.message.split('\n')[0]);process.exitCode=1}).finally(()=>sql.$disconnect());
+run().catch(e=>{console.error('Migration stopped:',e.code||e.name,e.name==='AssertionError'?'Data mismatch':e.name==='PrismaClientInitializationError'?'Could not connect to Supabase':e.message.split('\n')[0]);process.exitCode=1}).finally(()=>sql.$disconnect());
