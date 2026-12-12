@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {currentUser} from "@/lib/firebase/session";
 import { sendPushNotification } from "@/lib/push";
 import { getWeekStart, getTodayWeekday } from "@/lib/order-utils";
 
@@ -12,8 +12,7 @@ export async function POST(request: Request) {
   let requestedProjectId: string | undefined;
 
   if (!cronSecret || headerSecret !== cronSecret) {
-    const supabase = createSupabaseServerClient();
-    const { data } = await supabase.auth.getUser();
+    const data={user:await currentUser()};
     if (!data.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

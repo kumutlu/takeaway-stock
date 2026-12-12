@@ -10,7 +10,8 @@ export async function updateStockCount(params: {
   notes?: string;
 }) {
   const { appUser } = await requireUser();
-  const product = await prisma.product.findFirst({
+  return prisma.$transaction(async (tx) => {
+  const product = await tx.product.findFirst({
     where: { id: params.productId, projectId: appUser.projectId }
   });
 
@@ -18,7 +19,6 @@ export async function updateStockCount(params: {
     throw new Error("Product not found");
   }
 
-  return prisma.$transaction(async (tx) => {
     const updated = await tx.product.update({
       where: { id: params.productId },
       data: {

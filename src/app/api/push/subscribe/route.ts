@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {currentUser} from "@/lib/firebase/session";
 
 export async function POST(request: Request) {
-  const supabase = createSupabaseServerClient();
-  const { data } = await supabase.auth.getUser();
+  const data={user:await currentUser()};
   if (!data.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

@@ -278,3 +278,5 @@ body {
 .dark [class~="bg-ink-900/95"] {
   background-color: rgb(17 24 39 / 0.95) !important;
 }
+
+.stock-fonts { --font-body: system-ui, sans-serif; --font-display: Georgia, serif; }

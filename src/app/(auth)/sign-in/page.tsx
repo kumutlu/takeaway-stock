@@ -1,12 +1,16 @@
+import GoogleLogin from "@/components/google-login";
 import Link from "next/link";
-import { signInWithPassword, signInWithGoogle } from "../login/actions";
+import { signInWithPassword } from "../login/actions";
 import SignInForm from "@/components/sign-in-form";
 
-export default function SignInPage({
+import {ready} from "@/lib/firebase/session";
+export const dynamic="force-dynamic";
+export default async function SignInPage({
   searchParams
 }: {
   searchParams: Record<string, string | string[] | undefined>;
 }) {
+  if(!await ready())return <main className="mx-auto max-w-lg p-10"><h1 className="text-2xl font-semibold">Wrap’n Bowl Orders</h1><p className="my-5">Stock transfer is pending. Please continue using the current app.</p><a className="ui-btn" href="https://takeaway-stock.vercel.app/">Open current app</a></main>;
   const error = typeof searchParams.error === "string" ? searchParams.error : "";
   const message = typeof searchParams.message === "string" ? searchParams.message : "";
 
@@ -39,11 +43,7 @@ export default function SignInPage({
           </Link>
         </div>
 
-        <form action={signInWithGoogle} className="mt-6">
-          <button className="ui-btn ui-focus w-full py-3 text-sm">
-            Continue with Google
-          </button>
-        </form>
+        <GoogleLogin />
       </div>
     </main>
   );

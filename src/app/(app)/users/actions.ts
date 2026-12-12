@@ -4,12 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { identity } from "@/lib/firebase/admin";
 
 export async function createUser(prevState: { message?: string }, formData: FormData) {
   const { appUser } = await requireAdmin();
 
-  const email = String(formData.get("email") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const role = String(formData.get("role") ?? "STAFF").toUpperCase();
   const password = String(formData.get("password") ?? "").trim();
 
@@ -17,35 +17,12 @@ export async function createUser(prevState: { message?: string }, formData: Form
     return { message: "Email and password are required." };
   }
 
-  const supabaseAdmin = createSupabaseAdminClient();
-  const { data, error } = await supabaseAdmin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true
-  });
-
-  if (error) {
-    return { message: error.message };
-  }
-
-  if (data.user) {
-    await prisma.user.upsert({
-      where: { email },
-      create: {
-        id: data.user.id,
-        email,
-        projectId: appUser.projectId,
-        role: role === "ADMIN" ? "ADMIN" : "STAFF",
-        isActive: true
-      },
-      update: {
-        projectId: appUser.projectId,
-        role: role === "ADMIN" ? "ADMIN" : "STAFF",
-        isActive: true
-      }
-    });
-  }
-
+  if(await prisma.user.findUnique({where:{email}}))return {message:'Email already registered.'};
+  const account=await identity.createUser({email,password,emailVerified:true}).catch(()=>null);
+  if(!account)return {message:'Could not create account.'};
+  try{
+    await prisma.user.create({data:{id:account.uid,email,projectId:appUser.projectId,role:role==='ADMIN'?'ADMIN':'STAFF',isActive:true}});
+  }catch{await identity.deleteUser(account.uid);return {message:'Could not save account.'}}
   revalidatePath("/users");
   return { message: "User created." };
 }
@@ -95,28 +72,28 @@ export async function removeUser(formData: FormData) {
     });
     if (!user) redirect("/users?error=User+not+found");
 
-    await prisma.$transaction([
-      prisma.stockMovement.updateMany({
+    await prisma.$transaction(async tx=>Promise.all([
+      tx.stockMovement.updateMany({
         where: { userId },
         data: { userId: null }
       }),
-      prisma.orderNeed.updateMany({
+      tx.orderNeed.updateMany({
         where: { userId },
         data: { userId: null }
       }),
-      prisma.pushSubscription.updateMany({
+      tx.pushSubscription.updateMany({
         where: { userId },
         data: { userId: null }
       }),
-      prisma.auditLog.updateMany({
+      tx.auditLog.updateMany({
         where: { userId },
         data: { userId: null }
       }),
-      prisma.user.delete({ where: { id: userId } })
-    ]);
+      tx.user.delete({ where: { id: userId } })
+    ]));
 
-    const supabaseAdmin = createSupabaseAdminClient();
-    await supabaseAdmin.auth.admin.deleteUser(userId).catch(() => null);
+
+    await identity.deleteUser(userId).catch(() => null);
 
     revalidatePath("/users");
     redirect("/users?message=User+removed");

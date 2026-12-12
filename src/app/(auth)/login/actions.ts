@@ -1,51 +1,29 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { ready, firebaseRequest, startSession, clearSession, currentUser } from "@/lib/firebase/session";
 import { prisma } from "@/lib/db";
 import { createProject, normalizeProjectCode } from "@/lib/projects";
 
-function mapAuthError(message: string) {
-  const text = message.toLowerCase();
-  if (text.includes("already registered") || text.includes("already been registered")) {
-    return "This email is already registered. Please sign in or reset your password.";
-  }
-  if (text.includes("invalid email")) {
-    return "Please enter a valid email address.";
-  }
-  if (text.includes("password")) {
-    return "Password is too weak. Use at least 6 characters.";
-  }
-  return "We could not create your account right now. Please try again.";
+export async function logout(){clearSession();redirect('/sign-in')}
+export async function finishGoogle(token:string){
+  await startSession(token);
+  redirect('/dashboard');
 }
-
 export async function signInWithPassword(formData: FormData) {
-  const email = String(formData.get("email") ?? "");
-  const password = String(formData.get("password") ?? "");
-
-  const supabase = createSupabaseServerClient();
-  const { error, data } = await supabase.auth.signInWithPassword({ email, password });
-
-  if (error) {
-    redirect(`/sign-in?error=${encodeURIComponent("Invalid email or password")}`);
+  try {
+    const {idToken}=await firebaseRequest('signInWithPassword',{email:String(formData.get('email')).trim(),password:String(formData.get('password'))});
+    await startSession(idToken);
+  } catch {
+    redirect('/sign-in?error=Check+your+password+and+verify+your+email');
   }
-
-  if (data.user?.email) {
-    const existing = await prisma.user.findUnique({ where: { email: data.user.email } });
-    if (!existing) redirect("/join-project");
-
-    if (!existing.isActive) {
-      await supabase.auth.signOut();
-      redirect(`/sign-in?message=${encodeURIComponent("Your account is pending admin approval.")}`);
-    }
-  }
-
-  redirect("/dashboard");
+  redirect('/dashboard');
 }
 
 export async function signUpWithPassword(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
+  if(!await ready())redirect("/sign-in");
   const confirm = String(formData.get("confirm") ?? "");
   const projectMode = String(formData.get("projectMode") ?? "JOIN");
   const projectName = String(formData.get("projectName") ?? "").trim();
@@ -76,22 +54,21 @@ export async function signUpWithPassword(formData: FormData) {
     redirect(`/sign-up?error=${encodeURIComponent("Project number not found. Check it and try again.")}`);
   }
 
-  const supabase = createSupabaseServerClient();
-  const { data, error } = await supabase.auth.signUp({ email, password });
-  if (error) {
-    redirect(`/sign-up?error=${encodeURIComponent(mapAuthError(error.message))}`);
+  let uid:string;
+  try {
+    const account=await firebaseRequest('signUp',{email,password});
+    uid=account.localId;
+    await firebaseRequest('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:account.idToken});
+  }catch{
+    redirect('/sign-up?error=Could+not+register.+Try+signing+in+or+resetting+your+password.');
   }
-  if (!data.user) {
-    redirect(`/sign-up?error=${encodeURIComponent("Account could not be created. Please try again.")}`);
-  }
-
   let createdProjectCode = "";
   try {
     const project = joiningProject ?? (await createProject(projectName));
     createdProjectCode = joiningProject ? "" : project.code;
     await prisma.user.create({
       data: {
-        id: data.user.id,
+        id: uid,
         email,
         projectId: project.id,
         role: joiningProject ? "STAFF" : "ADMIN",
@@ -111,8 +88,7 @@ export async function signUpWithPassword(formData: FormData) {
 }
 
 export async function joinProjectAfterOAuth(formData: FormData) {
-  const supabase = createSupabaseServerClient();
-  const { data } = await supabase.auth.getUser();
+  const data={user:await currentUser()};
   const email = data.user?.email?.trim().toLowerCase();
   if (!data.user || !email) redirect("/sign-in");
 
@@ -142,39 +118,13 @@ export async function joinProjectAfterOAuth(formData: FormData) {
   await prisma.user.create({
     data: { id: data.user.id, email, projectId: project.id, role: "STAFF", isActive: false }
   });
-  await supabase.auth.signOut();
+  clearSession();
   redirect(`/sign-in?message=${encodeURIComponent("Request sent. A project admin must approve your access.")}`);
 }
 
 export async function sendPasswordReset(formData: FormData) {
   const email = String(formData.get("email") ?? "");
-  const supabase = createSupabaseServerClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"}/auth/callback`
-  });
-  if (error) {
-    redirect(`/forgot-password?error=${encodeURIComponent(error.message)}`);
-  }
-  redirect(`/forgot-password?message=${encodeURIComponent("Password reset email sent.")}`);
-}
-
-export async function signInWithGoogle(formData: FormData) {
-  void formData;
-  const supabase = createSupabaseServerClient();
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"}/auth/callback`
-    }
-  });
-
-  if (error) {
-    redirect(`/sign-in?error=${encodeURIComponent(error.message)}`);
-  }
-
-  if (data.url) {
-    redirect(data.url);
-  }
-
-  return;
+  if(!await ready())redirect('/sign-in');
+  await firebaseRequest('sendOobCode',{requestType:'PASSWORD_RESET',email}).catch(()=>null);
+  redirect('/forgot-password?message=If+registered,+check+your+email+for+a+reset+link.');
 }

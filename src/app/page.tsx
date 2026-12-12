@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {currentUser} from "@/lib/firebase/session";
 
 export default async function HomePage() {
-  const supabase = createSupabaseServerClient();
-  const { data } = await supabase.auth.getUser();
+  const data={user:await currentUser()};
   redirect(data.user ? "/dashboard" : "/sign-in");
 }

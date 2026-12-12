@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {currentUser} from "@/lib/firebase/session";
 
 export async function requireUser() {
-  const supabase = createSupabaseServerClient();
-  const { data } = await supabase.auth.getUser();
+  const data={user:await currentUser()};
   if (!data.user) {
     redirect("/sign-in");
   }
@@ -15,15 +14,15 @@ export async function requireUser() {
   }
 
   const user = await prisma.user.findUnique({
-    where: { email },
+    where: { id:data.user.id },
     include: { project: true }
   });
-  if (!user) {
+  if (!user || user.email.toLowerCase() !== email) {
     redirect("/join-project");
   }
 
   if (!user.isActive) {
-    await supabase.auth.signOut();
+    
     redirect("/sign-in?message=Your account is pending admin approval.");
   }
 

@@ -1,16 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import {logout} from "@/app/(auth)/login/actions";
 
 export default function UserMenu() {
   const [open, setOpen] = useState(false);
-
-  async function signOut() {
-    const supabase = createSupabaseBrowserClient();
-    await supabase.auth.signOut();
-    window.location.href = "/sign-in";
-  }
 
   return (
     <div className="relative">
@@ -24,7 +18,7 @@ export default function UserMenu() {
         <div className="absolute right-0 mt-2 w-44 rounded-xl border border-ink-100 bg-white/90 p-2 text-sm shadow-soft dark:border-ink-700 dark:bg-ink-900">
           <button
             type="button"
-            onClick={signOut}
+            onClick={()=>void logout()}
             className="ui-focus w-full rounded-lg px-3 py-2 text-left text-ink-700 transition duration-200 hover:bg-ink-50 active:scale-[0.99] dark:text-ink-200 dark:hover:bg-ink-800"
           >
             Sign out
