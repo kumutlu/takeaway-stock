@@ -1,3 +1,4 @@
+import { BRANDS } from "@/lib/brands";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getOrderNeedsForWeek, getTodayWeekday, getWeekStart } from "@/lib/order-utils";
@@ -45,7 +46,7 @@ export default async function DashboardPage() {
   ) as string[];
 
   const brandCounts = Object.fromEntries(
-    brandCountsRaw.map((item) => [item.brandLabel ?? "Unknown", item._count.brandLabel])
+    BRANDS.map(name => [name, brandCountsRaw.find(item => item.brandLabel === name)?._count.brandLabel ?? 0])
   );
   const storageCounts = Object.fromEntries(
     storageCountsRaw.map((item) => [item.storage.replace("_", "-"), item._count.storage])

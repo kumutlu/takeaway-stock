@@ -1,5 +1,6 @@
 "use client";
 
+import { BRANDS, canonicalBrand } from "@/lib/brands";
 import { useState } from "react";
 import { FormFeedback } from "@/components/form-feedback";
 import { StorageType, ProductStatus, OptionalType, Weekday } from "@prisma/client";
@@ -81,13 +82,11 @@ export default function ProductForm({
           defaultValue={initial?.itemName ?? ""}
           required
         />
-        <input
-          className="ui-input"
-          placeholder="Brand label"
-          name="brandLabel"
-          defaultValue={initial?.brandLabel ?? ""}
-          required
-        />
+        <select className="ui-input" name="brandLabel" aria-label="Brand"
+          defaultValue={canonicalBrand(initial?.brandLabel ?? "") ?? ""} required>
+          <option value="" disabled>Select brand</option>
+          {BRANDS.map(name => <option key={name} value={name}>{name}</option>)}
+        </select>
       </div>
 
       <div className="space-y-2">

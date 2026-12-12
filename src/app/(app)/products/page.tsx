@@ -1,3 +1,4 @@
+import { BRANDS, canonicalBrand } from "@/lib/brands";
 import { prisma } from "@/lib/db";
 import ProductsList from "@/components/products-list";
 import { requireUser } from "@/lib/auth";
@@ -18,7 +19,7 @@ export default async function ProductsPage({
   const query = getParam(searchParams, "q");
   const saved = getParam(searchParams, "saved");
   const count = Number(getParam(searchParams, "count") || "1");
-  const brand = getParam(searchParams, "brand");
+  const brand = canonicalBrand(getParam(searchParams, "brand")) ?? "";
   const supplier = getParam(searchParams, "supplier");
   const storage = getParam(searchParams, "storage");
   const status = getParam(searchParams, "status");
@@ -49,7 +50,7 @@ export default async function ProductsPage({
     ]
   };
 
-  const [products, brands, suppliers] = await Promise.all([
+  const [products, suppliers] = await Promise.all([
     prisma.product.findMany({
       where,
       orderBy: { itemName: "asc" },
@@ -65,7 +66,6 @@ export default async function ProductsPage({
         status: true
       }
     }),
-    prisma.product.findMany({ where: { projectId: appUser.projectId }, distinct: ["brandLabel"], select: { brandLabel: true } }),
     prisma.product.findMany({ where: { projectId: appUser.projectId }, distinct: ["supplierName"], select: { supplierName: true } })
   ]);
 
@@ -135,11 +135,11 @@ export default async function ProductsPage({
         </p>
       )}
       <form className="grid gap-3 md:grid-cols-6" action="/products" method="get">
-        <select name="brand" className="ui-input ui-focus rounded-2xl px-3 py-2">
+        <select name="brand" aria-label="Brand" defaultValue={brand} className="ui-input ui-focus rounded-2xl px-3 py-2">
           <option value="">Brand</option>
-          {brands.map((item) => (
-            <option key={item.brandLabel} value={item.brandLabel ?? ""}>
-              {item.brandLabel}
+          {BRANDS.map((item) => (
+            <option key={item} value={item}>
+              {item}
             </option>
           ))}
         </select>

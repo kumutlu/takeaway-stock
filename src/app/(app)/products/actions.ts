@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { BRANDS } from "@/lib/brands";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
@@ -16,7 +17,7 @@ const optionalInt = z.preprocess(
 const productSchema = z.object({
   itemName: z.string().min(2),
   supplierName: z.string().min(2).optional(),
-  brandLabel: z.string().min(2),
+  brandLabel: z.enum(BRANDS),
   storage: z.nativeEnum(StorageType),
   status: z.nativeEnum(ProductStatus),
   optionalNote: z.nativeEnum(OptionalType),
